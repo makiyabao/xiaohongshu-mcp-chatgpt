@@ -395,7 +395,7 @@ func registerTools(server *mcp.Server, appServer *AppServer) {
 	mcp.AddTool(server,
 		&mcp.Tool{
 			Name:        "resolve_xhs_link",
-			Description: "解析小红书 xhslink.cn 分享短链、完整笔记 URL 或含链接的分享文字。返回可直接传给 get_feed_detail、get_feed_image_for_model、get_feed_image 的 feed_id 与 xsec_token。仅允许小红书官方域名，纯读取。",
+			Description: "解析小红书 xhslink.com / xhslink.cn 分享短链、完整笔记 URL 或含链接的分享文字。返回可直接传给 get_feed_detail、get_feed_image_for_model、get_feed_image 的 feed_id 与 xsec_token。仅允许小红书官方域名，纯读取。",
 			Annotations: &mcp.ToolAnnotations{
 				Title:        "Resolve Xiaohongshu Link",
 				ReadOnlyHint: true,

@@ -2,6 +2,8 @@
 
 让 ChatGPT 成为用户浏览和理解小红书内容的 AI 入口：发来链接，就能在对话中读取笔记、理解图片、总结评论；也支持按需互动与辅助发布。
 
+近期改动、验证范围和排障顺序见 [维护记录](docs/MAINTENANCE.md)。
+
 ## ✨ What can it do?
 
 - 📎 粘贴小红书分享链接，让 ChatGPT 直接读取笔记，无需手动提取笔记 ID。
@@ -20,7 +22,7 @@
 
 ```text
 用户输入：
-https://xhslink.cn/YOUR_SHARE_LINK
+https://xhslink.com/o/YOUR_SHARE_LINK
 帮我看看这篇笔记：图片讲了什么？评论有没有补充？
 
 用户发送小红书链接

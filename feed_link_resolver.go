@@ -231,13 +231,35 @@ func resolveXiaohongshuRedirect(ctx context.Context, inputURL *url.URL) (*url.UR
 		return nil, err
 	}
 
+	return resolveFeedRedirect(ctx, inputURL, nil)
+}
+
+func isDirectFeedURL(u *url.URL) bool {
+	return u.Scheme == "https" && (strings.EqualFold(u.Hostname(), "www.xiaohongshu.com") ||
+		strings.EqualFold(u.Hostname(), "xiaohongshu.com")) && feedIDFromXiaohongshuURL(u) != ""
+}
+
+func resolveFeedRedirect(ctx context.Context, inputURL *url.URL, transport http.RoundTripper) (*url.URL, error) {
+	// Let the signed-in browser load note pages. An anonymous GET can redirect to a login page.
+	if isDirectFeedURL(inputURL) {
+		return inputURL, nil
+	}
+	var noteURL *url.URL
 	client := &http.Client{
-		Timeout: feedLinkRedirectTimeout,
+		Transport: transport,
+		Timeout:   feedLinkRedirectTimeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= feedLinkMaxRedirects {
 				return errors.New("短链重定向次数过多")
 			}
-			return validateXiaohongshuURL(req.URL)
+			if err := validateXiaohongshuURL(req.URL); err != nil {
+				return err
+			}
+			if isDirectFeedURL(req.URL) {
+				noteURL = req.URL
+				return http.ErrUseLastResponse
+			}
+			return nil
 		},
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, inputURL.String(), nil)
@@ -251,6 +273,9 @@ func resolveXiaohongshuRedirect(ctx context.Context, inputURL *url.URL) (*url.UR
 		return nil, classifyFeedLinkRequestError(err)
 	}
 	defer resp.Body.Close()
+	if noteURL != nil {
+		return noteURL, nil
+	}
 
 	if resp.StatusCode >= http.StatusBadRequest {
 		return nil, fmt.Errorf("短链或笔记页面不可用: HTTP %d", resp.StatusCode)
@@ -334,7 +359,7 @@ func isXiaohongshuHost(host string) bool {
 		return false
 	}
 	return host == "xiaohongshu.com" || strings.HasSuffix(host, ".xiaohongshu.com") ||
-		host == "xhslink.cn" || strings.HasSuffix(host, ".xhslink.cn")
+		host == "xhslink.com" || host == "xhslink.cn" || strings.HasSuffix(host, ".xhslink.cn")
 }
 
 func feedIDFromXiaohongshuURL(parsed *url.URL) string {

@@ -2,6 +2,8 @@
 package main
 
 import (
+	"context"
+	"net/http"
 	"net/url"
 	"testing"
 
@@ -15,6 +17,8 @@ func TestExtractXiaohongshuURL(t *testing.T) {
 		wantURL string
 		wantErr string
 	}{
+		{"com share", "title https://xhslink.com/o/example open", "https://xhslink.com/o/example", ""},
+		{"spoof", "https://xhslink.com.example.org/o/example", "", "非小红书 URL"},
 		{"share copy", "标题 xxx https://xhslink.cn/abcd 复制后打开小红书查看笔记", "https://xhslink.cn/abcd", ""},
 		{"explore", "https://www.xiaohongshu.com/explore/abc123?xsec_token=token", "https://www.xiaohongshu.com/explore/abc123?xsec_token=token", ""},
 		{"discovery", "https://www.xiaohongshu.com/discovery/item/abc123", "https://www.xiaohongshu.com/discovery/item/abc123", ""},
@@ -110,5 +114,39 @@ func TestSummarizeFeedVideoKeepsOnlyBasicMetadata(t *testing.T) {
 	}
 	if summarizeFeedVideo(nil) != nil {
 		t.Fatal("nil video must remain nil")
+	}
+}
+
+type feedLinkTransport func(*http.Request) (*http.Response, error)
+
+func (f feedLinkTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+func TestFeedRedirectStopsAtNote(t *testing.T) {
+	short, _ := url.Parse("https://xhslink.com/o/example")
+	const target = "https://www.xiaohongshu.com/discovery/item/abc?xsec_token=a%2Bb&source=test"
+	for _, dest := range []string{target, "https://example.org/explore/abc", "https://www.xiaohongshu.com:8443/explore/abc", "https://user@www.xiaohongshu.com/explore/abc"} {
+		calls := 0
+		transport := feedLinkTransport(func(req *http.Request) (*http.Response, error) {
+			calls++
+			if calls > 1 {
+				t.Fatal("unexpected anonymous request after redirect")
+			}
+			return &http.Response{StatusCode: 302, Header: http.Header{"Location": {dest}}, Body: http.NoBody, Request: req}, nil
+		})
+		got, err := resolveFeedRedirect(context.Background(), short, transport)
+		if dest != target {
+			if err == nil {
+				t.Fatal("unsafe redirect accepted")
+			}
+			continue
+		}
+		if err != nil || got.String() != target {
+			t.Fatalf("note URL changed: %v, %v", got, err)
+		}
+		if _, err := resolveFeedRedirect(context.Background(), got, transport); err != nil || calls != 1 {
+			t.Fatal("direct note should skip anonymous GET")
+		}
 	}
 }
